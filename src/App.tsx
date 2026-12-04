@@ -35,6 +35,7 @@ import { BroadcastCanvasView } from './components/BroadcastCanvasView';
 import { ChannelControls } from './components/ChannelControls';
 import { RecordingBar } from './components/RecordingBar';
 import { RecordingReviewModal } from './components/RecordingReviewModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ShowNotesModal } from './components/ShowNotesModal';
 import { ReactionMediaControls } from './components/ReactionMediaControls';
 import { TeleprompterOverlay, TeleprompterFontSize } from './components/TeleprompterOverlay';
@@ -1709,17 +1710,19 @@ export default function App() {
       )}
 
       {/* Recording Complete & Download Video Modal */}
-      <RecordingReviewModal
-        isOpen={showReviewModal}
-        onClose={() => setShowReviewModal(false)}
-        videoUrl={recordedVideoUrl}
-        videoBlob={recordedVideoBlob}
-        durationSeconds={lastRecordingDurationRef.current || recordingSeconds}
-        filename={currentRecordingFilename}
-        onGenerateShowNotes={() => setShowNotesModal(true)}
-        transcriptEntries={transcriptEntries}
-        chapterMarkers={chapterMarkers}
-      />
+      <ErrorBoundary label="Recording review" onReset={() => setShowReviewModal(false)}>
+        <RecordingReviewModal
+          isOpen={showReviewModal}
+          onClose={() => setShowReviewModal(false)}
+          videoUrl={recordedVideoUrl}
+          videoBlob={recordedVideoBlob}
+          durationSeconds={lastRecordingDurationRef.current || recordingSeconds}
+          filename={currentRecordingFilename}
+          onGenerateShowNotes={() => setShowNotesModal(true)}
+          transcriptEntries={transcriptEntries}
+          chapterMarkers={chapterMarkers}
+        />
+      </ErrorBoundary>
 
       {/* Gemini AI Show Notes Modal */}
       <ShowNotesModal
