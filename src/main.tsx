@@ -1,5 +1,6 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 
 // Capture the PWA install-prompt event as early as possible — it can fire
@@ -20,4 +21,8 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <ErrorBoundary label="PodCraft" onReset={() => window.location.reload()}>
+    <App />
+  </ErrorBoundary>
+);
