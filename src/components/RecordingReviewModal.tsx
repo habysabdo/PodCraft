@@ -95,6 +95,9 @@ export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
   /** The exported file itself (edited WebM or MP4) — the YouTube publish
    *  section uploads this blob. Null until an export finishes. */
   const [exportBlob, setExportBlob] = useState<Blob | null>(null);
+  /** Set when the preview <video> fails to load — shown on screen instead of
+   *  a silent black box, with the file details so the failure can be diagnosed. */
+  const [videoError, setVideoError] = useState<string | null>(null);
 
   const duration = Math.max(0, durationSeconds);
 
@@ -116,6 +119,7 @@ export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
     setExportError(null);
     setExportUrl(null);
     setExportBlob(null);
+    setVideoError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, videoUrl]);
 
@@ -422,7 +426,24 @@ export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
               src={videoUrl}
               controls
               playsInline
+              preload="auto"
               className="w-full h-full object-contain"
+              onLoadedMetadata={() => setVideoError(null)}
+              onError={(e) => {
+                const err = e.currentTarget.error;
+                const code = err?.code;
+                const why =
+                  code === 3
+                    ? 'the file could not be decoded (the recording may be damaged or empty)'
+                    : code === 4
+                      ? 'this video format is not supported here'
+                      : code === 2
+                        ? 'a network error stopped the file loading'
+                        : code === 1
+                          ? 'loading was aborted'
+                          : 'the video could not be played';
+                setVideoError(`Video failed to load — ${why} (code ${code ?? '?'})`);
+              }}
               onTimeUpdate={(e) => {
                 const t = e.currentTarget.currentTime;
                 setPreviewTime((prev) => (Math.abs(prev - t) > 0.1 ? t : prev));
@@ -440,6 +461,18 @@ export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
               </div>
             )}
           </div>
+
+          {videoError && (
+            <div className="p-3 rounded-xl bg-red-950/50 border border-red-800 text-red-200 text-xs space-y-1">
+              <p className="font-bold text-red-300">The recording could not be played</p>
+              <p className="select-all">{videoError}</p>
+              <p className="text-red-300/80">
+                File: {fileSizeMb} MB • Length: {durationStr} • Type: {mimeType} —
+                copy this and send it to Muse. You can still download the file
+                below to check it.
+              </p>
+            </div>
+          )}
 
           {/* Privacy Guarantee Note */}
           <div className="flex items-start gap-3 p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/80 text-emerald-200 text-xs">
