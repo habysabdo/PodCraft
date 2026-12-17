@@ -32,6 +32,7 @@ import { useDevices } from './hooks/useDevices';
 import { useSpeechRecognition } from './hooks/useSpeechRecognition';
 import { audioStudio } from './utils/audioProcessor';
 import { BroadcastCanvasView } from './components/BroadcastCanvasView';
+import { ProducerPeteCard } from './components/ProducerPeteCard';
 import { ChannelControls } from './components/ChannelControls';
 import { RecordingBar } from './components/RecordingBar';
 import { RecordingReviewModal } from './components/RecordingReviewModal';
@@ -1405,6 +1406,9 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {/* Producer Pete, PodCraft's AI citizen — daily podcast tip */}
+        <ProducerPeteCard />
 
         {/* 1. Main Broadcast Canvas Viewport — capped at 960px wide so the
             preview doesn't swallow the whole screen; the canvas backing store

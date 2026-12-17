@@ -11,6 +11,8 @@
  *   POST /api/youtube/exchange
  *   POST /api/youtube/refresh
  *   POST /api/episodes              (save a published episode to D1)
+ *   GET  /api/pete-tip              (Producer Pete's daily tip)
+ *   POST /api/pete-tip?service_key= (rotate Pete's tip — daily cron)
  *   /ws?room=CODE                  (WebSocket upgrade → Room Durable Object)
  *   everything else                (static assets, SPA fallback)
  *
@@ -505,6 +507,68 @@ async function handleSaveEpisode(
   }
 }
 
+
+// ---- Producer Pete, AI citizen of PodCraft (Hany, 2026-12-16) -----------
+// Pete is PodCraft's one AI citizen: a podcast producer who shares a daily
+// tip on the studio screen. Clearly labeled AI. The tip lives in D1
+// (pete_tips, latest row wins); a daily cron rotates it through the
+// service-key endpoint below. GET falls back to a built-in tip so the card
+// never renders empty, even before the first rotation or without D1.
+
+const PETE_SERVICE_KEY = 'b8a4b5c4b5cf5156f10b9ee579e01e432a765cc0e7a3e554';
+
+const PETE_DEFAULT_TIP =
+  "🎙️ Welcome to the studio! Pete's first tip: record a 10-second test and listen back with headphones before every episode. Catching a buzz or echo now saves you from re-recording the whole show later.";
+
+const PETE_TIPS_CREATE_SQL = `CREATE TABLE IF NOT EXISTS pete_tips (id INTEGER PRIMARY KEY AUTOINCREMENT, tip TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))`;
+
+async function handlePeteTipGet(env: Env): Promise<Response> {
+  let tip = PETE_DEFAULT_TIP;
+  let date: string | null = null;
+  if (env.DB) {
+    try {
+      await env.DB.prepare(PETE_TIPS_CREATE_SQL).run();
+      const row: any = await env.DB
+        .prepare('SELECT tip, created_at FROM pete_tips ORDER BY id DESC LIMIT 1')
+        .first();
+      if (row?.tip) {
+        tip = String(row.tip);
+        date = row.created_at ? String(row.created_at) : null;
+      }
+    } catch (err) {
+      console.error('[podcraft worker] pete tip read failed:', err);
+    }
+  }
+  return json({ success: true, name: 'Producer Pete 🤖', tip, date });
+}
+
+async function handlePeteTipRotate(
+  request: Request,
+  env: Env,
+  url: URL
+): Promise<Response> {
+  if (url.searchParams.get('service_key') !== PETE_SERVICE_KEY) {
+    return json({ success: false, error: 'forbidden' }, 403);
+  }
+  if (!env.DB) {
+    return json({ success: false, error: 'no db' }, 500);
+  }
+  const body: any = await request.json().catch(() => ({}));
+  const tip = typeof body?.tip === 'string' ? body.tip.trim().slice(0, 500) : '';
+  if (!tip) return json({ success: false, error: 'tip required' }, 400);
+  try {
+    await env.DB.prepare(PETE_TIPS_CREATE_SQL).run();
+    const result = await env.DB
+      .prepare('INSERT INTO pete_tips (tip) VALUES (?)')
+      .bind(tip)
+      .run();
+    return json({ success: true, id: result.meta?.last_row_id ?? null, tip }, 201);
+  } catch (err) {
+    console.error('[podcraft worker] pete tip rotate failed:', err);
+    return json({ success: false, error: 'Could not save the tip.' }, 500);
+  }
+}
+
 // ---- entry point ----------------------------------------------------------
 
 export default {
@@ -561,6 +625,14 @@ export default {
 
       if (url.pathname === '/api/episodes' && request.method === 'POST') {
         return handleSaveEpisode(request, env);
+      }
+
+
+      if (url.pathname === '/api/pete-tip' && request.method === 'GET') {
+        return handlePeteTipGet(env);
+      }
+      if (url.pathname === '/api/pete-tip' && request.method === 'POST') {
+        return handlePeteTipRotate(request, env, url);
       }
 
       // Remote-guest signaling: forward the upgrade to the Room Durable
